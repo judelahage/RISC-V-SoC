@@ -5,7 +5,7 @@ module uart(
     input [7:0] tx_data,
     input tx_start,
     output reg tx,
-    output [7:0] rx_data,
+    output reg [7:0] rx_data,
     output reg rx_valid,
     output reg tx_ready
 );
@@ -76,6 +76,7 @@ always @(posedge clk or posedge rst) begin
             end
             default: state_tx <= IDLE;
         endcase
+    end
 end
 
 //rx behavior
@@ -86,34 +87,56 @@ always @(posedge clk or posedge rst) begin
         state_rx <= IDLE;
         rx_valid <= 0;
         bit_index_rx <= 0;
+        rx_data <= 0;
     end
     else begin
         case(state_rx)
-
             IDLE: begin
-
+                if(rx == 0) begin
+                    counter_rx <= 0;
+                    state_rx <= START;
+                end
+                rx_valid <= 0;
             end
 
             START: begin
                 if(counter_rx == 433) begin
+                    if(rx == 0) begin
+                        state_rx <= DATA;
+                        counter_rx <= 0;
+                    end
+                    else begin
+                        counter_rx <= 0;
+                        state_rx <= IDLE;
+                    end
 
                 end
                 else counter_rx <= counter_rx + 1;
             end
 
             DATA: begin
+                if(counter_rx == 867) begin
+                    if(bit_index_rx == 7) begin
+                        bit_index_rx <= 0;
+                        state_rx <= STOP;
+                    end
+                    else bit_index_rx <= bit_index_rx + 1;
+                    rx_data[bit_index_rx] <= rx;
+                    counter_rx <= 0;
+                end
+                else counter_rx <= counter_rx + 1;
             end
 
             STOP: begin
+                if(counter_rx == 867) begin
+                    if(rx == 1) rx_valid <= 1;
+                    state_rx <= IDLE;
+                    counter_rx <= 0;
+                end
+                else counter_rx <= counter_rx + 1;
             end
-
-
-
+            default: state_rx <= IDLE;
         endcase
-
+    end
 end
-
-
 endmodule
-
-    
